@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from './firebase.js';
-import { costoCombustible } from './calculos/combustible.js';
+import Combustible from './Combustible.jsx';
 
 const MODULOS = [
   { id: 'panel', nombre: 'Panel general', vacio: 'Todavía no hay datos para mostrar. Empezá registrando viajes, cargas o solicitudes.' },
@@ -38,19 +38,6 @@ function Panel() {
         <p className="mt-1 text-xs text-slate-400">Cobertura de información: 0 de 6 áreas</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{items.map((t) => <Tarjeta key={t} titulo={t} />)}</div>
-    </>
-  );
-}
-
-function Combustible() {
-  const r = costoCombustible([]); // sin cargas todavía: devuelve "sin datos"
-  return (
-    <>
-      <div className="mb-4 grid gap-3 sm:grid-cols-2">
-        <Tarjeta titulo="Costo por km" valor={r.estado === 'ok' ? `$ ${r.costoPorKm}` : 'Sin datos suficientes'} nota={r.motivo} />
-        <Tarjeta titulo="Costo total de combustible" valor={r.estado === 'ok' ? `$ ${r.costoTotal}` : 'Sin datos suficientes'} />
-      </div>
-      <Estado texto="No existen registros de combustible." />
     </>
   );
 }
@@ -167,7 +154,7 @@ export default function App() {
       </aside>
       <main className="flex-1 p-4 md:p-8">
         <h1 className="mb-4 text-2xl font-semibold">{actual.nombre}</h1>
-        {modulo === 'panel' ? <Panel /> : modulo === 'combustible' ? <Combustible /> : modulo === 'admin' && esAdmin ? <Aprobaciones /> : <Estado texto={actual.vacio} />}
+        {modulo === 'panel' ? <Panel /> : modulo === 'combustible' ? <Combustible perfil={perfil} /> : modulo === 'admin' && esAdmin ? <Aprobaciones /> : <Estado texto={actual.vacio} />}
       </main>
     </div>
   );

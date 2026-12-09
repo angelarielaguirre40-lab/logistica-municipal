@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { costoCombustible, costoOperativo } from './combustible.js';
+import { costoCombustible, costoOperativo, rendimiento, alertasConsumo } from './combustible.js';
 
 const cargas = [
   { fecha: '2026-12-01', km: 10000, importe: 40000 },
@@ -52,4 +52,35 @@ test('costo operativo parcial sin sueldo', () => {
   const r = costoOperativo({ cargas, sueldo: null });
   assert.equal(r.parcial, true);
   assert.deepEqual(r.faltantes, ['sueldo']);
+});
+
+const conLitros = [
+  { id: 'a', fecha: '2026-12-01', km: 10000, litros: 40, importe: 1 },
+  { id: 'b', fecha: '2026-12-05', km: 10100, litros: 10, importe: 1 }, // 10 km/L
+  { id: 'c', fecha: '2026-12-10', km: 10200, litros: 10, importe: 1 }, // 10 km/L
+  { id: 'd', fecha: '2026-12-15', km: 10300, litros: 10, importe: 1 }, // 10 km/L
+];
+
+test('rendimiento: km recorridos ÷ litros sin la primera carga', () => {
+  assert.equal(rendimiento(conLitros).kmPorLitro, 10);
+  assert.equal(rendimiento([conLitros[0]]).estado, 'sin_datos');
+});
+
+test('sin alertas cuando el consumo es parejo', () => {
+  assert.deepEqual(alertasConsumo(conLitros), []);
+});
+
+test('alerta cuando un tramo consume de más (menos km por litro)', () => {
+  const r = alertasConsumo([...conLitros, { id: 'e', fecha: '2026-12-20', km: 10320, litros: 20, importe: 1 }]); // 1 km/L
+  assert.equal(r.length, 1);
+  assert.equal(r[0].id, 'e');
+});
+
+test('menos de 3 tramos: no se evalúa alerta', () => {
+  assert.deepEqual(alertasConsumo(conLitros.slice(0, 3)), []);
+});
+
+test('las cargas anuladas no cuentan en rendimiento ni alertas', () => {
+  const r = rendimiento([...conLitros, { id: 'x', fecha: '2026-12-20', km: 10301, litros: 500, importe: 1, anulada: true }]);
+  assert.equal(r.kmPorLitro, 10);
 });

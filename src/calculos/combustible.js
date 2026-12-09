@@ -37,3 +37,31 @@ export function costoOperativo({ cargas = [], mantenimiento = [], sueldo = null 
     faltantes,
   };
 }
+
+// Rendimiento (km por litro) = km recorridos ÷ litros, sin los litros de la primera carga
+// (esos litros corresponden a kilómetros anteriores al período).
+export function rendimiento(cargas = []) {
+  const v = vigentes(cargas).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.km - b.km);
+  if (v.length < 2) return { estado: 'sin_datos', motivo: 'Se necesitan al menos 2 cargas en el período' };
+  const km = v[v.length - 1].km - v[0].km;
+  const litros = v.slice(1).reduce((s, c) => s + c.litros, 0);
+  if (km <= 0 || litros <= 0) return { estado: 'sin_datos', motivo: 'No hay kilómetros o litros suficientes' };
+  return { estado: 'ok', kmPorLitro: redondear(km / litros) };
+}
+
+// Alerta de consumo anormal: un tramo (entre dos cargas seguidas) cuyo rendimiento se aparta
+// más de 30% del promedio del período. Solo se evalúa con 3 o más tramos.
+// Es un aviso para revisar, no un error: si el tanque no se llena completo, un tramo puede variar.
+export function alertasConsumo(cargas = [], tolerancia = 0.3) {
+  const v = vigentes(cargas).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.km - b.km);
+  const tramos = [];
+  for (let i = 1; i < v.length; i++) {
+    const km = v[i].km - v[i - 1].km;
+    if (km > 0 && v[i].litros > 0) tramos.push({ id: v[i].id, fecha: v[i].fecha, kmPorLitro: km / v[i].litros });
+  }
+  if (tramos.length < 3) return [];
+  const prom = tramos.reduce((s, t) => s + t.kmPorLitro, 0) / tramos.length;
+  return tramos
+    .filter((t) => Math.abs(t.kmPorLitro - prom) / prom > tolerancia)
+    .map((t) => ({ id: t.id, fecha: t.fecha, kmPorLitro: redondear(t.kmPorLitro), promedio: redondear(prom) }));
+}
